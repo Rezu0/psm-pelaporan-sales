@@ -34,6 +34,7 @@
                     <th class="px-2 py-2 font-semibold">Nama sales</th>
                     <th class="px-2 py-2 font-semibold">Kontak sales</th>
                     <th class="px-2 py-2 font-semibold">Segmen</th>
+                    <th class="px-2 py-2 font-semibold">Keperluan</th>
                     <th class="px-2 py-2 font-semibold">Perusahaan</th>
                     <th class="px-2 py-2 font-semibold">Nama kontak</th>
                     <th class="px-2 py-2 font-semibold">No. telepon</th>
@@ -75,6 +76,11 @@
                         <td class="px-2 py-1.5">{{ $r->user?->name }}</td>
                         <td class="whitespace-nowrap px-2 py-1.5">{{ $r->user?->contact ?: '-' }}</td>
                         <td class="px-2 py-1.5">{{ $r->segment?->nama }}</td>
+                        <td class="whitespace-nowrap px-2 py-1.5">
+                            <span class="rounded-full bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700">
+                                {{ $r->action ?: '-' }}
+                            </span>
+                        </td>
                         <td class="px-2 py-1.5">{{ $r->company_name }}</td>
                         <td class="px-2 py-1.5">{{ $r->contact_name }}</td>
                         <td class="whitespace-nowrap px-2 py-1.5">{{ $r->contact_phone ?: '-' }}</td>
@@ -95,7 +101,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="12" class="p-6 text-center text-gray-500">
+                        <td colspan="13" class="p-6 text-center text-gray-500">
                             {{ $kata !== '' ? 'Tidak ada data yang cocok.' : $pesanKosong }}
                         </td>
                     </tr>

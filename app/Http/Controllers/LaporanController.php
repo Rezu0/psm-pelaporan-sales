@@ -68,7 +68,19 @@ class LaporanController extends Controller
 
         if ($request->hasFile('foto')) {
             try {
-                $fotoBaru = FotoLaporan::simpan($request->file('foto'));
+                $folderFoto = $laporan->images()
+                    ->latest('id')
+                    ->first()
+                    ?->path;
+
+                $folderFoto = $folderFoto
+                    ? dirname($folderFoto).'/edit'
+                    : 'laporan/'.now()->format('Y/m').'/edit';
+
+                $fotoBaru = FotoLaporan::simpan(
+                    $request->file('foto'),
+                    $folderFoto
+                );
             } catch (RuntimeException $e) {
                 return back()->withInput()->with('error', $e->getMessage());
             }

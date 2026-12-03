@@ -65,6 +65,32 @@
     </div>
 
     <div>
+        <label class="text-sm font-semibold">
+            Jenis Aktivitas <span class="text-red-500">*</span>
+        </label>
+
+        <select name="action" class="{{ $kotak }}" required>
+            <option value="">Pilih aktivitas</option>
+            <option value="Kunjungan" @selected($nilai('action') === 'Kunjungan')>
+                Kunjungan
+            </option>
+            <option value="Telepon" @selected($nilai('action') === 'Telepon')>
+                Telepon
+            </option>
+            <option value="Meeting" @selected($nilai('action') === 'Meeting')>
+                Meeting
+            </option>
+            <option value="Follow Up" @selected($nilai('action') === 'Follow Up')>
+                Follow Up
+            </option>
+        </select>
+
+        @error('action')
+            <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+        @enderror
+    </div>
+
+    <div>
         <label class="text-sm font-semibold">Deskripsi <span class="text-red-500">*</span></label>
         <textarea name="description" autocomplete="off" rows="4" class="{{ $kotak }}" required>{{ $nilai('description') }}</textarea>
         @error('description') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror

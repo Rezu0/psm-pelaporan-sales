@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Laravel\Socialite\Facades\Socialite;
+use Illuminate\Support\Facades\Log;
 
 class AuthController extends Controller
 {
@@ -70,13 +71,35 @@ class AuthController extends Controller
         return Socialite::driver('google')->redirect();
     }
 
+    
     public function googleCallback(Request $request)
     {
         try {
+            Log::info('Google OAuth Callback Started', [
+                'url' => $request->fullUrl(),
+                'session_id' => $request->session()->getId(),
+                'has_google_mode' => session()->has('google_mode'),
+            ]);
+
             $g = Socialite::driver('google')->user();
-        } catch (\Throwable) {
+
+            Log::info('Google OAuth User Retrieved', [
+                'email' => $g->getEmail(),
+                'name' => $g->getName(),
+            ]);
+
+        } catch (\Throwable $e) {
+            Log::error('Google OAuth Error', [
+                'message' => $e->getMessage(),
+                'exception' => get_class($e),
+                'file' => $e->getFile(),
+                'line' => $e->getLine(),
+            ]);
+
             return redirect()->route('login')
-                ->withErrors(['email' => 'Login dengan Google gagal. Silakan coba lagi.']);
+                ->withErrors([
+                    'email' => 'Google OAuth Error: ' . $e->getMessage()
+                ]);
         }
 
         $mode = session()->pull('google_mode', 'login');
@@ -88,14 +111,16 @@ class AuthController extends Controller
         }
 
         if (! $user) {
-            session(['google_pending' => ['name' => $g->getName(), 'email' => $g->getEmail()]]);
+            session(['google_pending' => [
+                'name' => $g->getName(),
+                'email' => $g->getEmail()
+            ]]);
 
             return $mode === 'register'
                 ? redirect()->route('register.google')
                 : redirect()->route('login')->with('popup', 'belum_terdaftar');
         }
 
-        // Akun terdaftar: cek aktif dulu, baru masuk
         if (! $user->is_active) {
             return redirect()->route('login')->with('popup', 'belum_aktif');
         }
@@ -104,6 +129,7 @@ class AuthController extends Controller
 
         return $this->masuk($request, $user);
     }
+
 
     // ---------- REGISTER (GOOGLE) ----------
 

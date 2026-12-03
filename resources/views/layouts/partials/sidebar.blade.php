@@ -1,4 +1,3 @@
-
 @php
     $user = auth()->user();
     $menu = [];
@@ -14,6 +13,7 @@
     // Menu khusus Owner
     if ($user->role === 'owner') {
         $menu[] = ['Kelola Akun', 'akun.index', 'akun.*'];
+        $menu[] = ['Kelola Segmen', 'segmen.index', 'segmen.*'];
     }
 
     // Menu khusus Admin

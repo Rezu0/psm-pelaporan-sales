@@ -1,6 +1,6 @@
 @php
     $td = 'border border-gray-200 px-3 py-2';
-    $kolom = ['Perusahaan', 'Segmen', 'Nama kontak', 'No. telepon', 'Email', 'Gambar', 'Tgl kunjungan', 'Deskripsi', 'Dikirim'];
+    $kolom = ['Perusahaan', 'Segmen', 'Keperluan','Nama kontak', 'No. telepon', 'Email', 'Gambar', 'Tgl kunjungan', 'Deskripsi', 'Dikirim'];
     if ($tombol) $kolom[] = 'Aksi';
 @endphp
 
@@ -31,6 +31,11 @@
                             @endif
                         </td>
                         <td class="{{ $td }}">{{ $l->segment->nama ?? '-' }}</td>
+                        <td class="{{ $td }}">
+                            <span class="rounded-full bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700">
+                                {{ $l->action ?: '-' }}
+                            </span>
+                        </td>
                         <td class="{{ $td }} min-w-32">{{ $l->contact_name }}</td>
                         <td class="{{ $td }} whitespace-nowrap">{{ $l->contact_phone ?: '-' }}</td>
                         <td class="{{ $td }}">

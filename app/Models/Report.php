@@ -11,8 +11,15 @@ class Report extends Model
     use SoftDeletes;
 
     protected $fillable = [
-        'user_id', 'segment_id', 'company_name', 'contact_name',
-        'contact_email', 'contact_phone', 'market_date', 'description',
+      'user_id',
+      'segment_id',
+      'company_name',
+      'contact_name',
+      'action',
+      'contact_email',
+      'contact_phone',
+      'market_date',
+      'description',
     ];
 
     protected $casts = ['market_date' => 'datetime'];

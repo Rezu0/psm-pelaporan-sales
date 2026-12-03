@@ -9,7 +9,7 @@ use RuntimeException;
 
 class FotoLaporan
 {
-    public static function simpan(UploadedFile $file): array
+    public static function simpan(UploadedFile $file, ?string $folder = null): array
     {
         $asli = @imagecreatefromstring(file_get_contents($file->path()));
 
@@ -43,7 +43,9 @@ class FotoLaporan
         imagejpeg($baru, null, 85);
         $hasil = ob_get_clean();
 
-        $path = 'laporan/'.now()->format('Y/m').'/'.Str::uuid().'.jpg';
+        $folder = $folder ?? 'laporan/'.now()->format('Y/m');
+        $path   = $folder.'/'.Str::uuid().'.jpg';
+
         Storage::disk('public')->put($path, $hasil);
 
         return [$path, strlen($hasil)];
