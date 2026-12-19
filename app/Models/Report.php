@@ -2,8 +2,13 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\URL;
 
 class Report extends Model
@@ -11,107 +16,102 @@ class Report extends Model
     use SoftDeletes;
 
     protected $fillable = [
-      'user_id',
-      'segment_id',
-      'company_name',
-      'contact_name',
-      'action',
-      'contact_email',
-      'contact_phone',
-      'market_date',
-      'description',
+        'user_id', 'segment_id', 'company_name', 'contact_name', 'action',
+        'contact_phone', 'contact_email', 'market_date', 'description',
     ];
 
-    protected $casts = ['market_date' => 'datetime'];
+    protected $casts = [
+        'market_date' => 'datetime',
+    ];
 
-    public function segment()
+    /*
+    |--------------------------------------------------------------------------
+    | SCOPE  (isi keduanya TEBAKAN dari nama dan cara pemanggilannya)
+    |--------------------------------------------------------------------------
+    */
+
+    // Report::milik(Auth::id())  -> laporan milik satu user
+    public function scopeMilik(Builder $query, ?int $userId = null): Builder
     {
-        return $this->belongsTo(Segment::class)->withTrashed();
+        return $query->where('user_id', $userId ?? Auth::id());
     }
 
-    public function user()
+    // ->cari($kata)  -> pencarian teks; kosong = tanpa filter
+    public function scopeCari(Builder $query, ?string $kata = null): Builder
+    {
+        $kata = trim((string) $kata);
+
+        if ($kata !== '') {
+            $like = '%'.addcslashes($kata, '%_\\').'%';
+
+            $query->where(function (Builder $q) use ($like) {
+                $q->where('company_name', 'like', $like)
+                  ->orWhere('contact_name', 'like', $like)
+                  ->orWhere('contact_phone', 'like', $like)
+                  ->orWhere('contact_email', 'like', $like);
+            });
+        }
+
+        // terbaru dulu (tebakan)
+        return $query->latest('market_date')->latest('id');
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | TEKS BAGIKAN  (format teks TEBAKAN, sesuaikan dengan aslinya)
+    |--------------------------------------------------------------------------
+    */
+
+    public function teksBagikan(): string
+    {
+        $link = URL::signedRoute('laporan.bagikan', ['id' => $this->id]);
+
+        return implode("\n", [
+            '*Laporan Sales*',
+            '',
+            'Perusahaan : '.$this->company_name,
+            'Segmen     : '.($this->segment->nama ?? '-'),
+            'Sales      : '.($this->user->name ?? '-'),
+            'Kunjungan  : '.$this->market_date->format('d M Y, H:i'),
+            'Kontak     : '.($this->contact_name ?: '-').($this->contact_phone ? ' ('.$this->contact_phone.')' : ''),
+            '',
+            'Deskripsi:',
+            $this->description ?: '-',
+            '',
+            'Detail & foto: '.$link,
+        ]);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | RELASI
+    |--------------------------------------------------------------------------
+    */
+
+    public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
-    public function images()
+    public function segment(): BelongsTo
+    {
+        return $this->belongsTo(Segment::class);
+    }
+
+    public function images(): HasMany
     {
         return $this->hasMany(ReportImage::class);
     }
 
-    public function histories()
+    // Foto yang berlaku = baris terbaru (setiap edit foto menambah baris baru).
+    // Dua nama untuk relasi yang sama: Blade lama memakai ->foto.
+    public function foto(): HasOne
     {
-        return $this->hasMany(ReportHistory::class);
+        return $this->hasOne(ReportImage::class)->latestOfMany();
     }
 
-    public function getFotoAttribute()
+    public function coverImage(): HasOne
     {
-        return $this->images->sortByDesc('id')->first();
-    }
-
-    /**
-     * Teks laporan + link kartu, dipakai tombol Copy dan popup WhatsApp.
-     */
-    public function teksBagikan(): string
-    {
-        return implode("\n", [
-            'LAPORAN SALES',
-            '',
-            'Perusahaan: ' . $this->company_name,
-            'Segmen: ' . ($this->segment->nama ?? '-'),
-            'Nama kontak: ' . ($this->contact_name ?: '-'),
-            'No. telepon: ' . ($this->contact_phone ?: '-'),
-            'Email: ' . ($this->contact_email ?: '-'),
-            'Tanggal kunjungan: ' . $this->market_date->format('d/m/Y H:i'),
-            'Deskripsi: ' . ($this->description ?: '-'),
-            '',
-            'Lihat lengkap dengan foto:',
-            URL::signedRoute('laporan.bagikan', ['id' => $this->id]),
-        ]);
-    }
-
-    public function scopeMilik($query, $userId)
-    {
-        return $query->with(['segment', 'images'])
-            ->withCount(['histories as diubah' => fn ($q) => $q->where('aksi', 'ubah')])
-            ->where('user_id', $userId)
-            ->latest()
-            ->latest('id');
-    }
-
-    /**
-     * Pencarian longgar: tanda baca diabaikan, urutan kata bebas,
-     * tiap kata cukup cocok sebagian.
-     */
-    public function scopeCari($query, ?string $kataKunci)
-    {
-        $kataKunci = trim((string) $kataKunci);
-
-        if ($kataKunci === '') {
-            return $query;
-        }
-
-        $kolom = ['company_name', 'contact_name', 'contact_email', 'contact_phone'];
-
-        // buang titik, koma, dan strip di data supaya "PT." sama dengan "PT"
-        $bersih = fn ($k) => "REPLACE(REPLACE(REPLACE({$k}, '.', ''), ',', ''), '-', '')";
-
-        // buang tanda baca di kata kunci, lalu pecah per kata
-        $kata = preg_split('/\s+/', preg_replace('/[.,\-]/', ' ', $kataKunci), -1, PREG_SPLIT_NO_EMPTY);
-
-        foreach ($kata as $k) {
-            $k = addcslashes($k, '%_\\');
-
-            // tiap kata harus ketemu di salah satu kolom atau nama segmen
-            $query->where(function ($q) use ($k, $kolom, $bersih) {
-                foreach ($kolom as $col) {
-                    $q->orWhereRaw($bersih($col).' LIKE ?', ['%'.$k.'%']);
-                }
-
-                $q->orWhereHas('segment', fn ($s) => $s->where('nama', 'like', '%'.$k.'%'));
-            });
-        }
-
-        return $query;
+        return $this->hasOne(ReportImage::class)->latestOfMany();
     }
 }

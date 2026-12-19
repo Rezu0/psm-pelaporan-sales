@@ -8,6 +8,7 @@ use App\Http\Controllers\LaporanBagikanController;
 use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\LaporanSayaController;
 use App\Http\Controllers\ProfilController;
+use App\Http\Controllers\ReportImageController;
 use App\Http\Controllers\SegmenController;
 use App\Http\Controllers\SemuaLaporanController;
 use Illuminate\Support\Facades\Route;
@@ -38,6 +39,9 @@ Route::middleware('guest')->group(function () {
 // SEMUA PERAN (sales, owner, admin), asal akun masih aktif
 Route::middleware(['auth', 'peran'])->group(function () {
   Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+
+  Route::get('/report-images/{image}', [ReportImageController::class, 'show'])
+    ->name('report-images.show');   // di dalam middleware auth
 
   // Profil
   Route::get('/profil', [ProfilController::class, 'edit'])->name('profil.edit');

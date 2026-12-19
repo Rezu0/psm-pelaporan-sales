@@ -1,0 +1,91 @@
+# Simpan sebagai: .github/workflows/deploy.yml
+name: Deploy to VPS
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:   # tombol "Run workflow" manual di tab Actions
+
+# Cegah dua deploy jalan bersamaan
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      APP_PATH: ${{ secrets.APP_PATH }}
+      PHP_VERSION: "8.3" # samakan dengan versi PHP-FPM di VPS
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # ---- Build asset (pengganti `npm run dev`) ----
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install & build asset
+        run: |
+          npm ci
+          npm run build
+
+      # ---- Siapkan SSH ----
+      - name: Setup SSH
+        env:
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          echo "$SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts
+
+      # ---- Upload hasil build (public/build di-.gitignore, jadi dikirim lewat rsync) ----
+      - name: Upload build asset
+        run: |
+          rsync -az --delete \
+            -e "ssh -i ~/.ssh/id_deploy -p ${SSH_PORT:-22}" \
+            public/build/ "$SSH_USER@$SSH_HOST:$APP_PATH/public/build/"
+
+      # ---- Jalankan deploy di server ----
+      - name: Deploy on server
+        run: |
+          ssh -i ~/.ssh/id_deploy -p "${SSH_PORT:-22}" "$SSH_USER@$SSH_HOST" \
+            "APP_PATH='$APP_PATH' PHP_VERSION='$PHP_VERSION' bash -s" <<'EOF'
+          set -euo pipefail
+          cd "$APP_PATH"
+
+          # Maintenance mode selama deploy (otomatis dinaikkan lagi saat script selesai)
+          php artisan down --retry=60 || true
+          trap 'php artisan up || true' EXIT
+
+          # Ambil kode terbaru dari master
+          git fetch origin master
+          git reset --hard origin/master
+
+          # Dependency PHP (tanpa package dev)
+          composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist
+
+          # Database
+          php artisan migrate --force
+
+          # Cache production
+          php artisan optimize:clear
+          php artisan optimize
+
+          # Restart queue worker (kalau tidak pakai queue, aman diabaikan)
+          php artisan queue:restart || true
+
+          # Reload PHP-FPM supaya opcache membaca kode baru
+          sudo systemctl reload "php${PHP_VERSION}-fpm"
+
+          echo "Deploy selesai"
+          EOF
