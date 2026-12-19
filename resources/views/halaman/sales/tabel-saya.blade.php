@@ -7,7 +7,10 @@
 <div
     x-data="{
         hapus: null,
-        urlHapus(id) { return '{{ route('laporan.destroy', 0) }}'.replace(/\/0$/, '/' + id) },
+        deskripsi: null,
+        urlHapus(id) {
+            return '{{ route('laporan.destroy', 0) }}'.replace(/\/0$/, '/' + id)
+        },
     }"
     @keydown.escape.window="hapus = null"
 >
@@ -50,8 +53,21 @@
                             @endif
                         </td>
                         <td class="{{ $td }} whitespace-nowrap">{{ $l->market_date->format('d/m/y H:i') }}</td>
-                        <td class="{{ $td }}">
-                            <p class="max-w-40 truncate" title="{{ $l->description }}">{{ $l->description }}</p>
+                        <td class="{{ $td }} min-w-40">
+                            <button
+                                type="button"
+                                @click="deskripsi = {
+                                    nama: {{ Js::from($l->company_name) }},
+                                    isi: {{ Js::from($l->description) }}
+                                }"
+                                class="max-w-48 text-left text-blue-600 hover:text-blue-800 hover:underline"
+                                title="Klik untuk membaca deskripsi lengkap"
+                            >
+                                <span class="line-clamp-2">
+                                    {{ $l->description }}
+                                </span>
+                                <span class="text-xs text-gray-400">Baca selengkapnya</span>
+                            </button>
                         </td>
                         <td class="{{ $td }} whitespace-nowrap">{{ $l->created_at->format('d/m H:i') }}</td>
 
@@ -81,6 +97,54 @@
                 @endforelse
             </tbody>
         </table>
+    </div>
+
+    {{-- Modal detail deskripsi --}}
+    <div
+        x-show="deskripsi"
+        style="display:none"
+        x-transition.opacity
+        class="fixed inset-0 z-50 flex items-center justify-center p-4"
+    >
+        <div
+            class="absolute inset-0 bg-black/30 backdrop-blur-sm"
+            @click="deskripsi = null"
+        ></div>
+
+        <div class="relative w-full max-w-lg overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xl">
+
+            <div class="flex items-center justify-between border-b border-gray-200 px-6 py-4">
+                <div>
+                    <h3 class="font-semibold text-gray-800">Deskripsi Laporan</h3>
+                    <p class="mt-1 text-sm text-gray-500" x-text="deskripsi?.nama"></p>
+                </div>
+
+                <button
+                    type="button"
+                    @click="deskripsi = null"
+                    class="rounded-lg px-3 py-1 text-gray-500 hover:bg-gray-100"
+                >
+                    ✕
+                </button>
+            </div>
+
+            <div class="max-h-[60vh] overflow-y-auto px-6 py-5">
+                <p
+                    class="whitespace-pre-line break-words text-sm leading-7 text-gray-700"
+                    x-text="deskripsi?.isi"
+                ></p>
+            </div>
+
+            <div class="flex justify-end border-t border-gray-200 px-6 py-4">
+                <button
+                    type="button"
+                    @click="deskripsi = null"
+                    class="rounded-lg bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200"
+                >
+                    Tutup
+                </button>
+            </div>
+        </div>
     </div>
 
     {{-- Modal konfirmasi hapus --}}
